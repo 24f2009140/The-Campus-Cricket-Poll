@@ -1,0 +1,167 @@
+==============================================================================
+JNTU MANTHANI CRICKET SERIES POLL — IMPLEMENTATION & VERIFICATION LOG
+Date: 2026-12-26
+==============================================================================
+
+1. GIT REMOTE & WORKSPACE SETUP
+- Workspace: C:\Anirudh\Coding\Campus Cricket Poll
+- Initialized git repository on branch `main`.
+- Set remote `origin` to: https://github.com/24f2009140/The-Campus-Cricket-Poll.git
+
+2. CINEPOLL INSPECTION (REUSED ARCHITECTURE)
+- Inspected sibling codebase: C:\Anirudh\Coding\CinePoll
+- Reused established roll-number regex:
+  ^(24|25|26)VD(1|5)A(66|05|01|03|25|02)(0[1-9]|[1-6][0-9]|7[01])$
+  - Years: 24, 25, 26
+  - Fixed: VD, A
+  - Section: 1 or 5
+  - Branch codes: 66 (CSM), 05 (CSE), 02 (EEE), 01 (Civil), 03 (Mechanical), 25 (Mining)
+  - Tail range: 01 - 71
+- Reused 7-slot segmented roll-number input with paste support and per-slot error highlighting.
+- Reused HMAC-SHA256 signed post-vote receipt token pattern (timing-safe comparison).
+- Reused strict Supabase RLS pattern: RLS enabled on all tables, ALL privileges revoked
+  from PUBLIC, anon, and authenticated; service_role-only server access.
+
+3. DATABASE SCHEMA & ATOMIC VOTING SECURITY
+- Files: supabase/schema.sql, supabase/migrations/20261226000000_init_cricket_poll.sql
+- Tables:
+  - public.poll_config (poll_status, start_time, end_time, results_visibility, require_token)
+  - public.students (roll_number PK, token_hash SHA-256 hex, token_used, used_at, created_at)
+  - public.votes (id UUID, roll_number UNIQUE FK -> students, choice IN ('YES','NO'), created_at)
+- Atomic PostgreSQL RPC: public.cast_cricket_vote(p_roll_number, p_token_hash, p_choice)
+  - Validates choice, poll_status, start_time/end_time window.
+  - Locks student row with SELECT ... FOR UPDATE to prevent concurrent double-votes.
+  - Checks existing vote, token_used, and token_hash.
+  - Atomically updates students.token_used = TRUE and inserts into votes in one transaction.
+- Aggregate RPC: public.get_cricket_vote_counts() returns only YES/NO counts (never voter rows).
+
+4. API ROUTES (NEXT.JS APP ROUTER, SERVER-SIDE ONLY)
+- POST /api/check-status     (roll number + token check; never leaks results pre-vote)
+- POST /api/vote             (calls cast_cricket_vote RPC atomically; returns receipt token)
+- GET  /api/results          (requires valid HMAC receipt token + DB check unless public)
+- POST /api/admin/login      (ADMIN_PASSWORD check -> HttpOnly HMAC-signed session cookie)
+- POST /api/admin/logout     (clears admin session cookie)
+- GET  /api/admin/overview   (protected: totals, YES/NO, percentages, config, token counts)
+- PATCH /api/admin/config    (protected: open/close poll, require_token, results_visibility)
+- POST /api/admin/students/import (protected: bulk import roll,token_hash or auto-generate tokens)
+- GET  /api/admin/export     (protected: aggregate-only CSV download)
+
+5. UI & DESIGN
+- Theme: Campus IPL / dark cricket stadium (#050705/#0A0D0A, pitch turf stripes, neon green floodlights).
+- Fonts: Bebas Neue, Barlow Condensed, Inter, JetBrains Mono (via next/font/google).
+- Opening section preserves exact requested Telugu message verbatim.
+- Event Rules Box preserves all 5 exact rules, highlights 6 branches, and emphasizes VENUE.
+- Voting section: "Interested?" with bright green neon YES (slightly larger) and red neon NO
+  (equally functional, no guilt/negative language).
+- Scoreboard ("THE SCOREBOARD" / "Manolla decision enti?"):
+  - Hidden pre-vote; revealed immediately post-vote.
+  - Vertical YES (green neon glow) & NO (red neon glow) bars with dynamic animated heights,
+    vote counts above, percentages below, total votes, zero-vote support, 10s auto-refresh.
+
+6. VOTING CONFIRMATION ANIMATIONS (src/components/VoteAnimationOverlay.tsx)
+- Triggered ONLY after backend confirms the vote (201 RECORDED).
+- YES — "SHOT! THAT'S A SIX" / "Your vote has been recorded, mama!":
+  - Full-screen green stadium scene.
+  - SVG batsman swings bat; red cricket ball flies upwards across screen and visibly crosses
+    the glowing green boundary rope into the sky with arc trail, impact burst, floodlight flash,
+    green celebration particles, and "6" badge.
+- NO — "Next innings lo kaluddam mama." / "Your vote has been recorded!":
+  - Full-screen dark stadium scene with red neon glow & subtle particles.
+  - SVG cricket umpire standing upright (left arm down at side) raises ONE arm (right arm)
+    with ONLY the index finger extended vertically to signal OUT, with subtle glow ring & OUT badge.
+- Both respect prefers-reduced-motion and transition cleanly to THE SCOREBOARD.
+
+7. ERRORS & FIXES
+- Initial `tsc --noEmit` failed on VoteAnimationOverlay.tsx motion.path `pathLength` union
+  type when switching on `prefersReduced`. Fixed by rendering a static `<path>` when
+  `prefersReduced` is true and animating `strokeDashoffset` on `<motion.path>` otherwise.
+- Note from npm install: `next@14.2.28` reported deprecation/security advisory recommending
+  upgrade to a patched Next.js version prior to public production launch.
+
+8. VERIFICATION RESULTS
+- `npm run typecheck`: PASS (0 errors)
+- `npm run test:validation`: PASS (10/10 tests passed: valid/invalid roll numbers across all
+  6 branches & years, normalization, paste parsing, branch label detection, YES/NO choice guard,
+  SHA-256 token hash format, zero-vote scoreboard state, 75/25 split, rounding sum to 100%)
+- `npm run build`: PASS (Next.js 14.2.28 production build succeeded; all pages and API routes compiled)
+
+9. REMAINING LIVE-ENVIRONMENT CHECKS (REQUIRES USER SUPABASE/VERCEL CREDENTIALS)
+- Apply supabase/schema.sql in Supabase project SQL Editor.
+- Configure .env.local / Vercel env vars (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+  VOTE_RECEIPT_SECRET, ADMIN_PASSWORD, ADMIN_SESSION_SECRET).
+- Test end-to-end against live Supabase: invalid token, duplicate roll number, token reuse,
+  incognito attempt, simultaneous race submissions, RLS anonymous denial, and YES/NO animations.
+==============================================================================
+
+==============================================================================
+CRITICAL DATABASE ARCHITECTURE UPDATE — SHARED SUPABASE PROJECT (ISOLATED)
+Date: 2026-12-27
+==============================================================================
+
+1. SHARED PROJECT CONSTRAINT
+- Free Supabase plan allows 2 projects; CinePoll already uses project ref:
+  `pcoeratnimcfhjsqgten`.
+- Cricket Poll MUST share this exact Supabase project without creating another.
+
+2. EXISTING CINEPOLL OBJECTS INSPECTED (LOCAL SCHEMA & MIGRATIONS — UNTOUCHED)
+- Source inspected: C:\Anirudh\Coding\CinePoll\supabase\schema.sql & migrations\
+- Existing CinePoll tables:
+  - public.votes (id, roll_number, movie_id, created_at)
+  - public.movie_requests (id, roll_number, suggestion, created_at)
+- Existing CinePoll functions:
+  - public.get_vote_counts()
+- CONFIRMATION: ZERO CinePoll tables, columns, constraints, RLS policies,
+  functions, or triggers were modified, altered, dropped, or queried.
+
+3. ISOLATED CRICKET POLL DATABASE OBJECTS (STRICT `cricket_` PREFIX)
+- Replaced obsolete unprefixed migration with:
+  - supabase/schema.sql
+  - supabase/migrations/20261227000000_create_cricket_poll_tables.sql
+- New tables:
+  - public.cricket_polls (id UUID PK, slug TEXT UNIQUE NOT NULL, title,
+    poll_status, start_time, end_time, results_visibility, require_token,
+    created_at, updated_at)
+  - public.cricket_students (id UUID PK, poll_id FK -> cricket_polls.id,
+    roll_number, token_hash SHA-256 hex, token_used, used_at, created_at,
+    UNIQUE(poll_id, roll_number))
+  - public.cricket_votes (id UUID PK, poll_id FK -> cricket_polls.id,
+    roll_number, choice IN ('YES','NO'), created_at,
+    UNIQUE(poll_id, roll_number), FK(poll_id, roll_number) -> cricket_students)
+- Seeded ONLY: slug = `jntu-cricket-2027` ("JNTU Manthani Cricket Series Poll").
+- New functions:
+  - public.cricket_cast_vote(p_poll_slug, p_roll_number, p_token_hash, p_choice)
+    (atomic transaction with SELECT ... FOR UPDATE row lock)
+  - public.cricket_get_vote_counts(p_poll_slug)
+    (aggregate YES/NO counts only)
+- RLS & privileges:
+  - RLS enabled on all 3 cricket_ tables.
+  - REVOKE ALL from PUBLIC, anon, authenticated on all cricket_ tables & functions.
+  - GRANT strictly to service_role.
+
+4. APPLICATION ISOLATION
+- All API routes and server helpers updated to resolve the active poll by slug
+  (`CRICKET_POLL_SLUG`, defaulting to `jntu-cricket-2027`) and query EXCLUSIVELY:
+  - cricket_polls
+  - cricket_students
+  - cricket_votes
+  - cricket_cast_vote RPC
+  - cricket_get_vote_counts RPC
+- Post-vote receipt HMAC payload now binds to `{ s: pollSlug, r: rollNumber, c: choice, t }`.
+- /api/results checks receipt `pollSlug === poll.slug` and DB membership in cricket_votes.
+
+5. ENVIRONMENT CONFIGURATION (COPIED FROM CINEPOLL)
+- Copied from C:\Anirudh\Coding\CinePoll\.env into .env.local (UTF-8 without BOM):
+  - SUPABASE_URL (present, len=40)
+  - NEXT_PUBLIC_SUPABASE_URL (present, len=40)
+  - VOTE_RECEIPT_SECRET (present, len=64)
+  - SUPABASE_SERVICE_ROLE_KEY (EMPTY in CinePoll\.env — len=0! User must fill in)
+- Added Cricket-specific keys in .env.local:
+  - CRICKET_POLL_SLUG=jntu-cricket-2027
+  - ADMIN_PASSWORD (local default set — change before production deploy)
+  - ADMIN_SESSION_SECRET (randomly generated 64-hex secret)
+- Note: `.env.local` is gitignored and never committed.
+- Note: Live SQL execution and live DB table verification require the user to:
+  1. Fill SUPABASE_SERVICE_ROLE_KEY in .env.local (from Supabase project `pcoeratnimcfhjsqgten`).
+  2. Run supabase/migrations/20261227000000_create_cricket_poll_tables.sql in the
+     Supabase SQL Editor for project `pcoeratnimcfhjsqgten`.
+==============================================================================
