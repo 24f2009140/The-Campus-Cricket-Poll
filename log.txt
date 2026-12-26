@@ -181,3 +181,21 @@ Date: 2026-12-27
 - Verified: npm run typecheck PASS, npm run test:validation PASS (10/10),
   npm run build PASS.
 ==============================================================================
+
+==============================================================================
+FIX: STALE VOTE COUNTS / NEXT.JS 14 FETCH CACHING ON VERCEL
+Date: 2026-12-27
+==============================================================================
+- Root cause: Next.js 14 App Router caches underlying fetch() calls made by
+  @supabase/supabase-js unless explicitly overridden with cache: 'no-store'.
+  Additionally, /api/results and /api/admin/overview did not emit explicit
+  Cache-Control: no-store headers.
+- Fix applied:
+  - Passed global.fetch wrapper with `cache: 'no-store'` into createClient()
+    in src/lib/supabaseAdmin.ts.
+  - Added `revalidate = 0` and `fetchCache = 'force-no-store'` to
+    /api/results, /api/check-status, /api/vote, and /api/admin/overview.
+  - Added `Cache-Control: no-store, no-cache, must-revalidate` headers to
+    /api/results and /api/admin/overview.
+  - Added `?t=${Date.now()}` cache-busting param to client fetchLiveResults().
+==============================================================================

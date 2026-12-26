@@ -8,6 +8,8 @@ import {
 } from '@/lib/supabaseAdmin';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const fetchCache = 'force-no-store';
 
 export async function GET() {
   if (!isAdminAuthenticated()) {
@@ -47,25 +49,28 @@ export async function GET() {
     if (studentsTotal.error) throw studentsTotal.error;
     if (studentsUsed.error) throw studentsUsed.error;
 
-    return NextResponse.json({
-      config: {
-        id: poll.id,
-        slug: poll.slug,
-        title: poll.title,
-        poll_status: poll.poll_status,
-        start_time: poll.start_time,
-        end_time: poll.end_time,
-        results_visibility: poll.results_visibility,
-        require_token: poll.require_token,
-        updated_at: poll.updated_at,
+    return NextResponse.json(
+      {
+        config: {
+          id: poll.id,
+          slug: poll.slug,
+          title: poll.title,
+          poll_status: poll.poll_status,
+          start_time: poll.start_time,
+          end_time: poll.end_time,
+          results_visibility: poll.results_visibility,
+          require_token: poll.require_token,
+          updated_at: poll.updated_at,
+        },
+        results,
+        students: {
+          total: studentsTotal.count ?? 0,
+          used: studentsUsed.count ?? 0,
+          remaining: Math.max(0, (studentsTotal.count ?? 0) - (studentsUsed.count ?? 0)),
+        },
       },
-      results,
-      students: {
-        total: studentsTotal.count ?? 0,
-        used: studentsUsed.count ?? 0,
-        remaining: Math.max(0, (studentsTotal.count ?? 0) - (studentsUsed.count ?? 0)),
-      },
-    });
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' } }
+    );
   } catch (err) {
     console.error('[admin/overview] error:', err);
     return NextResponse.json(

@@ -9,6 +9,14 @@ import {
 import { isValidPollSlug, normalizePollSlug } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const fetchCache = 'force-no-store';
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
+  Pragma: 'no-cache',
+  Expires: '0',
+};
 
 function extractToken(req: Request): string {
   const auth = req.headers.get('authorization');
@@ -106,7 +114,7 @@ export async function GET(req: Request) {
     }
 
     const results = await fetchCricketAggregateResults(supabase, poll);
-    return NextResponse.json(results);
+    return NextResponse.json(results, { headers: NO_STORE_HEADERS });
   } catch (err) {
     console.error('[results] Unexpected error:', err);
     return NextResponse.json(

@@ -87,10 +87,11 @@ export async function submitCricketVote(
 }
 
 export async function fetchLiveResults(receiptToken: string): Promise<AggregateResults> {
-  const res = await fetch('/api/results', {
+  const res = await fetch(`/api/results?t=${Date.now()}`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${receiptToken}`,
+      'Cache-Control': 'no-cache',
     },
     cache: 'no-store',
   });

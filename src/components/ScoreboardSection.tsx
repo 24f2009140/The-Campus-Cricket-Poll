@@ -20,12 +20,9 @@ export function ScoreboardSection({
   const prefersReduced = useReducedMotion();
   const { totalVotes, counts, percentages } = results;
 
-  // Dynamic vertical bar heights inside a 240px chart track (safe when totalVotes === 0)
-  const MAX_BAR_HEIGHT = 210;
-  const yesHeight =
-    totalVotes === 0 ? 10 : Math.max(14, Math.round((percentages.YES / 100) * MAX_BAR_HEIGHT));
-  const noHeight =
-    totalVotes === 0 ? 10 : Math.max(14, Math.round((percentages.NO / 100) * MAX_BAR_HEIGHT));
+  // Exact percentage-based bar heights inside a fixed 240px plot track
+  const yesPct = totalVotes === 0 ? 0 : Math.min(100, Math.max(0, percentages.YES));
+  const noPct = totalVotes === 0 ? 0 : Math.min(100, Math.max(0, percentages.NO));
 
   return (
     <motion.section
@@ -78,66 +75,88 @@ export function ScoreboardSection({
         )}
 
         {/* Two Vertical Bars: YES (green neon) & NO (red neon) */}
-        <div className="relative border-b-2 border-white/20 px-4 pt-12 pb-1 sm:px-10">
-          {/* Subtle scoreboard horizontal grid lines */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-4 top-12 bottom-1 flex flex-col justify-between sm:inset-x-10"
-          >
+        <div className="relative border-b-2 border-white/25 px-4 pt-12 sm:px-10">
+          {/* Plot area — bars and grid lines share this exact 240px coordinate space */}
+          <div className="relative h-[240px]">
+            {/* Exact percentage grid lines */}
             {[100, 75, 50, 25, 0].map((mark) => (
-              <div key={mark} className="flex items-center gap-2 border-t border-white/[0.06]">
-                <span className="-mt-3 font-mono text-[10px] text-stadium-muted/55">
+              <div
+                key={mark}
+                aria-hidden="true"
+                style={{ bottom: `${mark}%` }}
+                className="pointer-events-none absolute inset-x-0 flex items-center"
+              >
+                <span className="w-9 -translate-y-1/2 pr-2 text-right font-mono text-[10px] leading-none text-stadium-muted/70">
                   {mark}%
                 </span>
+                <div
+                  className={
+                    mark === 0
+                      ? 'flex-1 border-t border-transparent'
+                      : 'flex-1 border-t border-white/[0.08]'
+                  }
+                />
               </div>
             ))}
-          </div>
 
-          <div className="relative z-10 grid h-[250px] grid-cols-2 items-end gap-8 sm:gap-14">
-            {/* YES BAR */}
-            <div className="flex flex-col items-center justify-end">
-              <motion.span
-                key={`yes-count-${counts.YES}`}
-                initial={prefersReduced ? false : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-2 font-mono text-2xl font-bold text-stadium-lime drop-shadow-[0_0_12px_rgba(34,197,94,0.55)] sm:text-3xl"
-              >
-                {counts.YES}
-              </motion.span>
-              <motion.div
-                className="w-full max-w-[116px] border-t-2 border-x-2 border-emerald-300 bg-gradient-to-t from-green-700 via-stadium-neon to-emerald-300 shadow-[0_0_32px_rgba(34,197,94,0.6),0_12px_40px_rgba(34,197,94,0.28)]"
-                initial={prefersReduced ? { height: yesHeight } : { height: 8 }}
-                animate={{ height: yesHeight }}
-                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-                role="img"
-                aria-label={`YES: ${counts.YES} votes (${percentages.YES}%)`}
-              />
-            </div>
+            {/* Bars aligned strictly to 0%–100% */}
+            <div className="relative z-10 grid h-full grid-cols-2 items-end gap-8 pl-9 sm:gap-14">
+              {/* YES BAR */}
+              <div className="relative flex h-full flex-col items-center justify-end">
+                <motion.span
+                  key={`yes-count-${counts.YES}`}
+                  initial={prefersReduced ? false : { opacity: 0, bottom: '8px' }}
+                  animate={{ opacity: 1, bottom: `calc(${yesPct}% + 8px)` }}
+                  transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute font-mono text-2xl font-bold leading-none text-stadium-lime drop-shadow-[0_0_12px_rgba(34,197,94,0.55)] sm:text-3xl"
+                >
+                  {counts.YES}
+                </motion.span>
+                <motion.div
+                  className={
+                    yesPct > 0
+                      ? 'w-full max-w-[116px] shrink-0 border-t-2 border-x-2 border-emerald-300 bg-gradient-to-t from-green-700 via-stadium-neon to-emerald-300 shadow-[0_0_32px_rgba(34,197,94,0.6),0_12px_40px_rgba(34,197,94,0.28)]'
+                      : 'w-full max-w-[116px] shrink-0 border-t-2 border-emerald-400/50 bg-emerald-500/20'
+                  }
+                  initial={prefersReduced ? { height: `${yesPct}%` } : { height: '0%' }}
+                  animate={{ height: `${yesPct}%` }}
+                  transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                  role="img"
+                  aria-label={`YES: ${counts.YES} votes (${percentages.YES}%)`}
+                />
+              </div>
 
-            {/* NO BAR */}
-            <div className="flex flex-col items-center justify-end">
-              <motion.span
-                key={`no-count-${counts.NO}`}
-                initial={prefersReduced ? false : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-2 font-mono text-2xl font-bold text-red-400 drop-shadow-[0_0_12px_rgba(239,68,68,0.55)] sm:text-3xl"
-              >
-                {counts.NO}
-              </motion.span>
-              <motion.div
-                className="w-full max-w-[116px] border-t-2 border-x-2 border-red-300 bg-gradient-to-t from-red-800 via-stadium-red to-red-400 shadow-[0_0_32px_rgba(239,68,68,0.58),0_12px_40px_rgba(239,68,68,0.26)]"
-                initial={prefersReduced ? { height: noHeight } : { height: 8 }}
-                animate={{ height: noHeight }}
-                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-                role="img"
-                aria-label={`NO: ${counts.NO} votes (${percentages.NO}%)`}
-              />
+              {/* NO BAR */}
+              <div className="relative flex h-full flex-col items-center justify-end">
+                <motion.span
+                  key={`no-count-${counts.NO}`}
+                  initial={prefersReduced ? false : { opacity: 0, bottom: '8px' }}
+                  animate={{ opacity: 1, bottom: `calc(${noPct}% + 8px)` }}
+                  transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute font-mono text-2xl font-bold leading-none text-red-400 drop-shadow-[0_0_12px_rgba(239,68,68,0.55)] sm:text-3xl"
+                >
+                  {counts.NO}
+                </motion.span>
+                <motion.div
+                  className={
+                    noPct > 0
+                      ? 'w-full max-w-[116px] shrink-0 border-t-2 border-x-2 border-red-300 bg-gradient-to-t from-red-800 via-stadium-red to-red-400 shadow-[0_0_32px_rgba(239,68,68,0.58),0_12px_40px_rgba(239,68,68,0.26)]'
+                      : 'w-full max-w-[116px] shrink-0 border-t-2 border-red-400/50 bg-red-500/20'
+                  }
+                  initial={prefersReduced ? { height: `${noPct}%` } : { height: '0%' }}
+                  animate={{ height: `${noPct}%` }}
+                  transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                  role="img"
+                  aria-label={`NO: ${counts.NO} votes (${percentages.NO}%)`}
+                />
+              </div>
             </div>
           </div>
         </div>
 
         {/* Labels & Percentages directly below bars */}
-        <div className="mt-4 grid grid-cols-2 gap-8 px-4 text-center sm:gap-14 sm:px-10">
+        <div className="mt-4 px-4 text-center sm:px-10">
+          <div className="grid grid-cols-2 gap-8 pl-9 sm:gap-14">
           <div>
             <p className="font-display text-3xl tracking-[0.08em] text-stadium-lime sm:text-4xl">
               YES
@@ -153,6 +172,7 @@ export function ScoreboardSection({
             <p className="font-mono text-lg font-bold text-white sm:text-xl">
               {percentages.NO.toFixed(1)}%
             </p>
+          </div>
           </div>
         </div>
 
