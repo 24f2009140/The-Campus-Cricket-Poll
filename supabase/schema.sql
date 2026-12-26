@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS public.cricket_polls (
   end_time TIMESTAMPTZ,
   results_visibility TEXT NOT NULL DEFAULT 'after_vote'
     CHECK (results_visibility IN ('after_vote', 'always_hidden', 'public')),
-  require_token BOOLEAN NOT NULL DEFAULT TRUE,
+  require_token BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
@@ -45,7 +45,7 @@ VALUES (
   'JNTU Manthani Cricket Series Poll',
   'open',
   'after_vote',
-  TRUE
+  FALSE
 )
 ON CONFLICT (slug) DO NOTHING;
 
@@ -84,10 +84,6 @@ CREATE TABLE IF NOT EXISTS public.cricket_votes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
   CONSTRAINT cricket_votes_poll_roll_unique UNIQUE (poll_id, roll_number),
-  CONSTRAINT cricket_votes_student_fk
-    FOREIGN KEY (poll_id, roll_number)
-    REFERENCES public.cricket_students(poll_id, roll_number)
-    ON DELETE RESTRICT,
   CONSTRAINT cricket_votes_roll_number_format CHECK (
     roll_number ~ '^(24|25|26)VD(1|5)A(66|05|01|03|25|02)(0[1-9]|[1-6][0-9]|7[01])$'
   ),

@@ -23,7 +23,6 @@ export class ApiClientError extends Error {
 export interface CheckStatusResponse {
   hasVoted: boolean;
   pollStatus: 'open' | 'closed';
-  requireToken: boolean;
   choice?: VoteChoice;
   votedAt?: string;
   receiptToken?: string;
@@ -51,13 +50,12 @@ async function parseJson<T>(res: Response): Promise<T> {
 }
 
 export async function checkStudentStatus(
-  rollNumber: string,
-  token: string
+  rollNumber: string
 ): Promise<CheckStatusResponse> {
   const res = await fetch('/api/check-status', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNumber, token }),
+    body: JSON.stringify({ rollNumber }),
     cache: 'no-store',
   });
 
@@ -71,13 +69,12 @@ export async function checkStudentStatus(
 
 export async function submitCricketVote(
   rollNumber: string,
-  token: string,
   choice: VoteChoice
 ): Promise<SubmitVoteResponse> {
   const res = await fetch('/api/vote', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNumber, token, choice }),
+    body: JSON.stringify({ rollNumber, choice }),
     cache: 'no-store',
   });
 

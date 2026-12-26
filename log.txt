@@ -165,3 +165,19 @@ Date: 2026-12-27
   2. Run supabase/migrations/20261227000000_create_cricket_poll_tables.sql in the
      Supabase SQL Editor for project `pcoeratnimcfhjsqgten`.
 ==============================================================================
+
+==============================================================================
+UPDATE: ROLL-NUMBER-ONLY VOTING FLOW (MATCH CINEPOLL)
+Date: 2026-12-27
+==============================================================================
+- Removed voting token input from RollNumberInput.tsx, api.ts, and page.tsx.
+- Updated /api/check-status and /api/vote to validate CinePoll roll-number format
+  and poll window only — zero token or pre-registration required.
+- /api/vote inserts atomically into public.cricket_votes guarded by
+  UNIQUE(poll_id, roll_number) and handles Postgres 23505 (ALREADY_VOTED).
+- Updated supabase/schema.sql and added idempotent migration:
+  supabase/migrations/20261227010000_roll_only_voting.sql
+  (sets require_token DEFAULT FALSE and drops cricket_votes_student_fk).
+- Verified: npm run typecheck PASS, npm run test:validation PASS (10/10),
+  npm run build PASS.
+==============================================================================

@@ -22,7 +22,6 @@ type FlowStage = 'verify' | 'vote' | 'animating' | 'scoreboard';
 export default function HomePage() {
   const [stage, setStage] = useState<FlowStage>('verify');
   const [rollNumber, setRollNumber] = useState('');
-  const [votingToken, setVotingToken] = useState('');
   const [userChoice, setUserChoice] = useState<VoteChoice | null>(null);
   const [receiptToken, setReceiptToken] = useState<string | null>(null);
   const [results, setResults] = useState<AggregateResults | null>(null);
@@ -58,15 +57,14 @@ export default function HomePage() {
     return () => window.clearInterval(id);
   }, [stage, receiptToken, refreshScoreboard]);
 
-  const handleVerify = async (roll: string, token: string) => {
+  const handleVerify = async (roll: string) => {
     setIsChecking(true);
     setVerifyError(null);
     setVoteError(null);
 
     try {
-      const res = await checkStudentStatus(roll, token);
+      const res = await checkStudentStatus(roll);
       setRollNumber(roll);
-      setVotingToken(token);
 
       if (res.hasVoted) {
         setUserChoice(res.choice ?? null);
@@ -95,7 +93,7 @@ export default function HomePage() {
     setVoteError(null);
 
     try {
-      const res = await submitCricketVote(rollNumber, votingToken, choice);
+      const res = await submitCricketVote(rollNumber, choice);
       // Only trigger celebration animation AFTER database confirms vote!
       setUserChoice(res.choice);
       setReceiptToken(res.receiptToken);

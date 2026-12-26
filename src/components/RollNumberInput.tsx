@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { ArrowRight, KeyRound, Lock } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import {
   EMPTY_DIGITS,
   parsePastedRoll,
@@ -17,7 +17,7 @@ import {
 import { CricketLoader } from './CricketLoader';
 
 interface RollNumberInputProps {
-  onVerify: (rollNumber: string, token: string) => Promise<void>;
+  onVerify: (rollNumber: string) => Promise<void>;
   isChecking: boolean;
   serverError: string | null;
   onClearError: () => void;
@@ -32,11 +32,10 @@ export function RollNumberInput({
   onClearError,
 }: RollNumberInputProps) {
   const [digits, setDigits] = useState<RollDigits>([...EMPTY_DIGITS] as RollDigits);
-  const [token, setToken] = useState('');
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const validation = validateRollDigits(digits);
 
-  const canSubmit = validation.isValid && token.trim().length > 0 && !isChecking;
+  const canSubmit = validation.isValid && !isChecking;
 
   const focusSlot = (index: number) => {
     const clamped = Math.max(0, Math.min(6, index));
@@ -84,6 +83,9 @@ export function RollNumberInput({
     } else if (e.key === 'ArrowRight' && index < 6) {
       e.preventDefault();
       focusSlot(index + 1);
+    } else if (e.key === 'Enter' && canSubmit) {
+      e.preventDefault();
+      void onVerify(validation.rollNumber);
     }
   };
 
@@ -102,7 +104,7 @@ export function RollNumberInput({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    void onVerify(validation.rollNumber, token.trim());
+    void onVerify(validation.rollNumber);
   };
 
   const renderSlot = (slotIndex: number) => {
@@ -153,20 +155,16 @@ export function RollNumberInput({
 
   return (
     <div className="bracket-frame mx-auto w-full max-w-xl border border-stadium-neon/35 bg-stadium-charcoal/95 p-5 sm:p-7">
-      <div className="mb-5 flex items-center justify-between gap-2">
-        <div>
-          <p className="font-condensed text-xs font-bold uppercase tracking-[0.24em] text-stadium-lime">
-            Voter Check-In
-          </p>
-          <h3 className="font-display text-2xl tracking-[0.05em] text-white sm:text-3xl">
-            Enter Roll Number &amp; Token
-          </h3>
-        </div>
-        <Lock className="h-5 w-5 shrink-0 text-stadium-neon/80" />
+      <div className="mb-5 text-center">
+        <p className="font-condensed text-xs font-bold uppercase tracking-[0.24em] text-stadium-lime">
+          One Vote Per Student
+        </p>
+        <h3 className="mt-1 font-display text-3xl tracking-[0.05em] text-white sm:text-4xl">
+          Roll Number Kottu
+        </h3>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {/* CinePoll segmented 7-box roll number entry */}
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <div className="mb-2 flex items-center justify-between">
             <label className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-stadium-muted">
@@ -195,35 +193,8 @@ export function RollNumberInput({
           </div>
         </div>
 
-        {/* One-time voting token */}
-        <div>
-          <label
-            htmlFor="voting-token"
-            className="mb-2 flex items-center gap-1.5 font-condensed text-xs font-bold uppercase tracking-[0.18em] text-stadium-muted"
-          >
-            <KeyRound className="h-3.5 w-3.5 text-stadium-neon" />
-            Unique Voting Token
-          </label>
-          <input
-            id="voting-token"
-            type="text"
-            value={token}
-            onChange={(e) => {
-              onClearError();
-              setToken(e.target.value);
-            }}
-            placeholder="Paste your one-time token"
-            autoComplete="off"
-            spellCheck={false}
-            className="w-full border border-white/20 bg-stadium-black px-3.5 py-3 font-mono text-sm tracking-wider text-white placeholder:text-stadium-muted/50 outline-none transition-colors focus:border-stadium-neon focus:shadow-[0_0_16px_rgba(34,197,94,0.28)] sm:text-base"
-          />
-          <p className="mt-1.5 text-[11px] text-stadium-muted">
-            One vote per roll number. Your token is verified server-side and redeemed once.
-          </p>
-        </div>
-
         {/* Validation / Server Error */}
-        <div className="min-h-[22px]">
+        <div className="min-h-[22px] text-center">
           {serverError ? (
             <p
               role="alert"
@@ -249,10 +220,10 @@ export function RollNumberInput({
           ].join(' ')}
         >
           {isChecking ? (
-            <CricketLoader label="Verifying pass..." />
+            <CricketLoader label="Checking pitch..." />
           ) : (
             <>
-              <span>STEP ONTO THE PITCH</span>
+              <span>LET&apos;S GO</span>
               <ArrowRight className="h-5 w-5 stroke-[2.5]" />
             </>
           )}
