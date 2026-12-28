@@ -143,6 +143,11 @@ export function EventRulesBox() {
             </div>
           </li>
         </ol>
+
+        <p className="mt-5 border-l-4 border-stadium-amber bg-stadium-amber/10 px-4 py-3 text-sm font-semibold text-stadium-chalk sm:text-base">
+          <span className="font-bold text-stadium-amber">Note:</span> Mama aadadam interest
+          lekapothe chudochu kuda.
+        </p>
       </motion.div>
     </section>
   );
